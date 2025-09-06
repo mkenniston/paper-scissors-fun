@@ -94,7 +94,7 @@ describe("Measurement", () => {
     expect(() => (W(["ft", "in"]))).toThrow(ctor +
       'invalid number token "ft"');
     expect(() => (W([{}, "in"]))).toThrow(ctor +
-      'invalid number token "{}"');
+      'invalid type for number token "{}"');
     expect(() => (W("4 5"))).toThrow(ctor +
       'invalid unit token "5"');
     expect(() => (W({}))).toThrow(ctor +
@@ -205,8 +205,8 @@ describe("Measurement", () => {
 
 describe("MeasurementPair", () => {
   test("constructor works", () => {
-    const p = point([4, "ft", 5, "in"], [8, "m"]);
-    const v = vector("2 m", "3 m");
+    const p = point([4, "ft", 5, "in"], W([8, "m"]));
+    const v = vector(W("2 m"), "3 m");
     const vp = vector(printedM(0), printedM(0));
     const e = extent(W(0), W(0));
 
@@ -219,9 +219,13 @@ describe("MeasurementPair", () => {
     expect(V("3 m", "2 m").x()._toBare()).toEqual(3);
     expect(V("3 m", "2 m").y()._toBare()).toEqual(2);
 
-    expect(() => (new MeasurementPair(p, p))).toThrow();
-    expect(() => (new MeasurementPair(WORLD, p, p, p))).toThrow();
-    expect(() => (point(worldM(0), printedM(0)))).toThrow();
+    const mpc = "MeasurementPair.constructor: ";
+    expect(() => (new MeasurementPair(p, p))).toThrow(mpc +
+      "must have exactly 3 args");
+    expect(() => (new MeasurementPair(WORLD, p, p, p))).toThrow(mpc +
+      "must have exactly 3 args");
+    expect(() => (point(worldM(0), printedM(0)))).toThrow(mpc +
+      "args must be same referenceFrame");
   });
 
   // TODO - expand below to three test: p arith, v arith, size arith
@@ -233,33 +237,124 @@ describe("MeasurementPair", () => {
     const e = extent("60 m", "70 m");
 
     var res = p.plus(v);
+    expect(res.type()).toEqual(POINT);
     expect(res.x()._toBare()).toEqual(2.004);
     expect(res.y()._toBare()).toEqual(3.005);
+    res = p.plus(["6 mm", [7, "mm"]]);
+    expect(res.type()).toEqual(POINT);
+    expect(res.x()._toBare()).toEqual(2.006);
+    expect(res.y()._toBare()).toEqual(3.007);
+
     res = p.minus(v);
+    expect(res.type()).toEqual(POINT);
     expect(res.x()._toBare()).toEqual(1.996);
     expect(res.y()._toBare()).toEqual(2.995);
     const p2 = P("0.5 m", "0.75 m");
     res = p.minus(p2);
+    expect(res.type()).toEqual(VECTOR);
     expect(res.x()._toBare()).toEqual(1.5);
     expect(res.y()._toBare()).toEqual(2.25);
 
-    res = p.times(10);
-    expect(res.x()._toBare()).toEqual(20);
-    expect(res.y()._toBare()).toEqual(30);
-    res = p.dividedBy(2);
-    expect(res.x()._toBare()).toEqual(1);
-    expect(res.y()._toBare()).toEqual(1.5);
-    res = P("3 m", "4 m");
+    const v2 = V("11 mm", "15 mm");
+    res = v.plus(v2);
+    expect(res.type()).toEqual(VECTOR);
+    expect(res.x()._toBare()).toEqual(0.015);
+    expect(res.y()._toBare()).toEqual(0.020);
+    res = v.minus(v2);
+    expect(res.type()).toEqual(VECTOR);
+    expect(res.x()._toBare()).toBeCloseTo(-0.007);
+    expect(res.y()._toBare()).toBeCloseTo(-0.010);
+
+    res = v.times(10);
+    expect(res.type()).toEqual(VECTOR);
+    expect(res.x()._toBare()).toEqual(0.04);
+    expect(res.y()._toBare()).toEqual(0.05);
+
+    res = v.dividedBy(2);
+    expect(res.x()._toBare()).toEqual(0.002);
+    expect(res.y()._toBare()).toEqual(0.0025);
+
+    res = V("3 m", "4 m");
     expect(res.length()._toBare()).toEqual(5);
 
-    expect(() => (p.plus(p))).toThrow();
-    expect(() => (p.plus(e))).toThrow();
-    expect(() => (p.plus(vp))).toThrow();
-    expect(() => (p.minus(e))).toThrow();
-    expect(() => (p.minus(vp))).toThrow();
-    expect(() => (p.times("foo"))).toThrow();
-    expect(() => (p.dividedBy("foo"))).toThrow();
-    expect(() => (p.dividedBy(0))).toThrow();
+    const mpp = "MeasurementPair.plus: operation not allowed ";
+    const mpm = "MeasurementPair.minus: operation not allowed ";
+    expect(() => (p.plus([]))).toThrow("MeasurementPair.plus: " +
+      "rhs must be a MeasurementPair");
+    expect(() => (p.minus(7))).toThrow("MeasurementPair.minus: " +
+      "rhs must be a MeasurementPair");
+    expect(() => (p.plus(p))).toThrow(mpp +
+      "between pair types point and point");
+    expect(() => (p.plus(e))).toThrow(mpp +
+      "between pair types point and extent");
+    expect(() => (p.plus(vp))).toThrow(mpp +
+      "between different referenceFrames world and printed");
+    expect(() => (p.plus())).toThrow("MeasurementPair.plus: " +
+      "takes exactly 1 argument");
+    expect(() => (p.plus(1, 2))).toThrow("MeasurementPair.plus: " +
+      "takes exactly 1 argument");
+
+    expect(() => (v.plus(p))).toThrow(mpp +
+      "between pair types vector and point");
+    expect(() => (v.plus(e))).toThrow(mpp +
+      "between pair types vector and extent");
+    expect(() => (v.plus(vp))).toThrow(mpp +
+      "between different referenceFrames world and printed");
+
+    expect(() => (e.plus(p))).toThrow(mpp +
+      "between pair types extent and point");
+    expect(() => (e.plus(v))).toThrow(mpp +
+      "between pair types extent and vector");
+    expect(() => (e.plus(e))).toThrow(mpp +
+      "between pair types extent and extent");
+
+    expect(() => (p.minus(e))).toThrow(mpm +
+      "between pair types point and extent");
+    expect(() => (p.minus(vp))).toThrow(mpm +
+      "between different referenceFrames world and printed");
+    expect(() => (p.minus())).toThrow("MeasurementPair.minus: " +
+      "takes exactly 1 argument");
+    expect(() => (p.minus(1, 2))).toThrow("MeasurementPair.minus: " +
+      "takes exactly 1 argument");
+
+    expect(() => (v.minus(p))).toThrow(mpm +
+      "between pair types vector and point");
+    expect(() => (v.minus(e))).toThrow(mpm +
+      "between pair types vector and extent");
+    expect(() => (v.minus(vp))).toThrow(mpm +
+      "between different referenceFrames world and printed");
+
+    expect(() => (e.minus(p))).toThrow(mpm +
+      "between pair types extent and point");
+    expect(() => (e.minus(v))).toThrow(mpm +
+      "between pair types extent and vector");
+    expect(() => (e.minus(e))).toThrow(mpm +
+      "between pair types extent and extent");
+
+    const mpt = "MeasurementPair.times: ";
+    expect(() => (p.times())).toThrow(mpt +
+      "takes exactly 1 argument");
+    expect(() => (p.times("foo"))).toThrow(mpt +
+      "factor must be a number");
+    expect(() => (p.times(2))).toThrow(mpt +
+      "only vectors can be multiplied");
+
+    const mpd = "MeasurementPair.dividedBy: ";
+    expect(() => (p.dividedBy(4))).toThrow(mpd +
+      "only vectors can be divided");
+    expect(() => (v.dividedBy())).toThrow(mpd +
+      "takes exactly 1 argument");
+    expect(() => (v.dividedBy(5, 6))).toThrow(mpd +
+      "takes exactly 1 argument");
+    expect(() => (p.dividedBy("foo"))).toThrow(mpd +
+      "divisor must be a number");
+    expect(() => (p.dividedBy(0))).toThrow(mpd +
+      "divisor must not be zero");
+    expect(() => (p.dividedBy("0"))).toThrow(mpd +
+      "divisor must not be zero");
+
+    expect(() => (p.length())).toThrow("MeasurementPair.length: " +
+      "only vectors have a length");
   });
 });
 

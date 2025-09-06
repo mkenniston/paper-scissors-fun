@@ -476,7 +476,7 @@ class Measurement {
         num = Number(numToken);
       } else {
         throw new Error("Measurement.constructor: " +
-          `invalid number token "${JSON.stringify(numToken)}"`);
+          `invalid type for number token "${JSON.stringify(numToken)}"`);
       }
       const unitToken = tokens[index + 1];
       if (! (unitToken.match(/^[a-zμA-ZÅ\'\"\-]+$/))) {
@@ -659,15 +659,16 @@ requires you to specify which use you intend each time you create a pair:
 	always comes first, followed by "Y" (height).
 
 To maintain consistency with mathematics, all three cases use standard
-Cartesian coordinates:
+Cartesian coordinates and assume we are in the 1st quadrant:
 
   - The origin (0, 0) is at the lower left corner of the page.
   - X increases as you move toward the right edge of the page.
   - Y increases as you move toward the top edge of the page.
 
-The libary provides useful methods for the MeasurementPair class as well:
+The libary provides useful methods for MeasurementPair objects:
 
 Access:      x(), y() -- to extract the individual coordinates
+	     Note that these are accessor functions, not field references.
 Arithemetic: plus(), minus(), times(), dividedBy(), length().
 Convenience: point(), vector(), extent() -- shortcuts to the constructor
 
@@ -691,7 +692,8 @@ const EXTENT = 'extent';
 class MeasurementPair {
   constructor(type, x, y) {
     if (arguments.length != 3) {
-      throw new Error("MeasurementPair.constructor: must have exactly 3 args");
+      throw new Error("MeasurementPair.constructor: " +
+        "must have exactly 3 args");
     }
     if (! (x instanceof Measurement)) {
       x = worldM(x);
@@ -700,7 +702,8 @@ class MeasurementPair {
       y = worldM(y);
     }
     if (x.referenceFrame() != y.referenceFrame()) {
-      throw new Error("MeasurementPair.constructor: args must be same referenceFrame");
+      throw new Error("MeasurementPair.constructor: " +
+        "args must be same referenceFrame");
     }
     this._type = type;
     this._x = x;
@@ -727,21 +730,25 @@ class MeasurementPair {
     return this._y;
   }
 
-  _checkCompatible(rhs, allowed, resultType) {
-    if (Array.isArray(rhs)) {
-      rhs = new MeasurementPair(this._type,
+  _checkCompatible(rhs, opName, allowed, resultType) {
+    if (Array.isArray(rhs) & (rhs.length == 2)) {
+      rhs = new MeasurementPair(VECTOR,  // safe value for placeholder
               new Measurement(this.referenceFrame(), rhs[0]),
               new Measurement(this.referenceFrame(), rhs[1]));
     }
     if (! (rhs instanceof MeasurementPair)) {
-      throw new Error("MeasurementPair.plus/minus: rhs must be a MeasurementPair");
+      throw new Error(`MeasurementPair.${opName}: ` +
+        "rhs must be a MeasurementPair");
     }
     const typeCombo = this._type + rhs._type;
     if (! (allowed.includes(typeCombo))) {
-      throw new Error(`Measurement: arithmetic not allowed between pair types ${this._type} and ${rhs._type}`);
+      throw new Error(`MeasurementPair.${opName}: operation not allowed ` +
+        `between pair types ${this._type} and ${rhs._type}`);
     }
     if (this.referenceFrame() != rhs.referenceFrame()) {
-      throw new Error(`Measurement: arithmetic not allowed between different referenceFrames ${this._referenceFrame()} and ${rhs._referenceFrame()}`);
+      throw new Error(`MeasurementPair.${opName}: operation not allowed ` +
+        "between different referenceFrames " +
+        `${this.referenceFrame()} and ${rhs.referenceFrame()}`);
     }
     return [rhs, resultType[typeCombo]];
   }
@@ -751,7 +758,7 @@ class MeasurementPair {
       throw new Error("MeasurementPair.plus: takes exactly 1 argument");
     }
     const [rhs, resultType] = this._checkCompatible(
-      addend,
+      addend, "plus",
       ['pointvector', 'vectorvector'],
       {pointvector: POINT, vectorvector: VECTOR});
     const x = this.x().plus(rhs.x());
@@ -764,7 +771,7 @@ class MeasurementPair {
       throw new Error("MeasurementPair.minus: takes exactly 1 argument");
     }
     const [rhs, resultType] = this._checkCompatible(
-      subtrahend,
+      subtrahend, "minus",
       ['pointpoint', 'pointvector', 'vectorvector'],
       {pointpoint: VECTOR, pointvector: POINT, vectorvector: VECTOR});
     const x = this.x().minus(rhs.x());
@@ -776,8 +783,11 @@ class MeasurementPair {
     if (arguments.length != 1) {
       throw new Error("MeasurementPair.times: takes exactly 1 argument");
     }
-    if(typeof factor != 'number') {
+    if (typeof factor != 'number') {
       throw new Error("MeasurementPair.times: factor must be a number");
+    }
+    if (this._type != VECTOR) {
+      throw new Error("MeasurementPair.times: only vectors can be multiplied");
     }
     const x = this.x().times(factor);
     const y = this.y().times(factor);
@@ -788,11 +798,14 @@ class MeasurementPair {
     if (arguments.length != 1) {
       throw new Error("MeasurementPair.dividedBy: takes exactly 1 argument");
     }
-    if(typeof divisor != 'number') {
-      throw new Error("MeasurementPair.divideBy: divisor must be a number");
-    }
     if (divisor == 0) {
-      throw new Error("MeasurementPair.divideBy: divisor must not be zero");
+      throw new Error("MeasurementPair.dividedBy: divisor must not be zero");
+    }
+    if(typeof divisor != 'number') {
+      throw new Error("MeasurementPair.dividedBy: divisor must be a number");
+    }
+    if (this._type != VECTOR) {
+      throw new Error("MeasurementPair.dividedBy: only vectors can be divided");
     }
     const x = this.x().dividedBy(divisor);
     const y = this.y().dividedBy(divisor);
@@ -800,6 +813,9 @@ class MeasurementPair {
   }
 
   length() {
+    if (this._type != VECTOR) {
+      throw new Error("MeasurementPair.length: only vectors have a length");
+    }
     const x = this.x()._toBare();
     const y = this.y()._toBare();
     const hypotenuse = Math.sqrt(x * x + y * y);

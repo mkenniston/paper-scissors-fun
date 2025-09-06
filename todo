@@ -3,7 +3,10 @@ TODO:
 - fix all Error usage to make args fit on the line (use "s + s + s" as needed)
 - audit tests, make sure every piece of (esp new) code has an "expect"
 	and merge Distance tests w/ Measurement tests (and dPair/mPair)
-- fix pair-arith tests (add a bunch more)
+
+- get basic clipping to work for clapboard, brick, shingles, stucco,
+	cinderblock, plain wood board (vert & horiz), board-and-batten,
+	painted & stained
 
 - automatically add cutting-margins around each Piece, and overlap
 	those intelligently with edge-of-page margins
@@ -18,11 +21,14 @@ TODO:
 
 - clean up use of bare (x, y) where we want point or vector,
 
+- maybe add a Color class with lighten/darken methods
+	also accept (r,g,b), #hhhhhh, and "name", and provide conversions
 - add tests for correct options set/get, annotation, propagation, and overrides
 - add tests for correct positioning of subcomponents
 - learn to mock pdf class, write appropriate tests
 
-- pick a name for the program, e.g. QDMocke
+- pick a name for the program, e.g. PDQmocker
+	change filenames and github project name
 >> proofread and review all the code, make sure it is coherent
 - start writing a user guide, w/ three levels:
 	beginner (predefined, just download PDF files)
@@ -38,7 +44,6 @@ TODO:
 -- add "Terminology" section of comments
        - scale:  "scaleName"/"HO", "scaleRatio"/87.1, "Scale" class
 
-- check out coverage tools for JS testing
 - audit all source, use "let" instead of "var" ??
 - in tests, for  all "throw Error", verify the error message
 - allow a Collection of Kits, for convenience (and efficiency for small
@@ -50,6 +55,8 @@ TODO:
 - make a practice of printing baseplates (floors)
 - work on doing a "roof" module with options for flat, slanted, single-ridge,
 	gambrels, hips, T- and L- connections, dormers
+- add a "randomize" feature where user gives the seed (for reproducibility), on
+	the web the HTML shows the new/generated options
 
 - add BezierControlPoint class, test it, explain it (w/ web refs)
 - try enhancement to packing
@@ -226,4 +233,5 @@ DONE:
 - checked/updated code and tests for Measurement Error returns
 - added a count of "expect" statements to "doit" script
 - added a "-c" flag to "doit" to report code-coverage results
+- checked/updated code and tests for MeasurementPair Error returns
 
